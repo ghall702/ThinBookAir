@@ -66,6 +66,14 @@ jobs:
           (cd out && sha256sum thinbook-live.iso* > SHA256SUMS)
           ls -la out
 
+      - name: Remove files from older builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for a in $(gh release view latest --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null); do
+            [ -e "out/$a" ] || gh release delete-asset latest "$a" --repo "$GITHUB_REPOSITORY" -y
+          done
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
