@@ -1,0 +1,84 @@
+name: Build ThinBook USB image
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  iso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - uses: actions/checkout@v4
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            accept-flake-config = true
+            extra-substituters = https://t2linux.cachix.org https://cache.soopy.moe
+            extra-trusted-public-keys = t2linux.cachix.org-1:P733c5Gt1qTcxsm+Bae0renWnT8OLs0u9+yfaK2Bejw= cache.soopy.moe-1:0RZVsQeR+GOh0VQI9rvnHz55nVXkFardDqfm4+afjPo=
+
+      - name: Check the installed system evaluates
+        run: nix eval --raw .#nixosConfigurations.thinbook.config.system.build.toplevel.drvPath
+
+      - name: Build USB image
+        run: nix build .#iso -L --print-build-logs
+
+      - name: Prepare release files
+        id: files
+        run: |
+          iso=$(ls result/iso/*.iso)
+          size=$(stat -c %s "$iso")
+          echo "ISO size: $((size / 1048576)) MiB"
+          mkdir -p out
+          if [ "$size" -gt 2000000000 ]; then
+            # GitHub release files are limited to 2 GiB.
+            split -d -b 1900M "$iso" out/thinbook-live.iso.part-
+            cat > out/JOIN-ME.txt <<'TXT'
+          The image is split in parts because of GitHub's 2 GB limit.
+          Mac/Linux:  cat thinbook-live.iso.part-* > thinbook-live.iso
+          Windows:    copy /b thinbook-live.iso.part-00 + thinbook-live.iso.part-01 thinbook-live.iso
+          TXT
+          else
+            cp "$iso" out/thinbook-live.iso
+          fi
+          (cd out && sha256sum thinbook-live.iso* > SHA256SUMS)
+          ls -la out
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: ThinBook (latest build)
+          prerelease: true
+          make_latest: true
+          target_commitish: ${{ github.sha }}
+          body: |
+            Latest ThinBook USB image, built from ${{ github.sha }}.
+
+            1. Download `thinbook-live.iso`.
+            2. Write it to a USB stick with balenaEtcher.
+            3. Follow the steps in the README.
+          files: out/*
+          overwrite_files: true
