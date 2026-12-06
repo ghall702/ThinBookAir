@@ -20,18 +20,35 @@ in
   nixpkgs.config.allowUnfree = true;
 
   # ------------------------------------------------------------------ T2 hardware
-  # t2linux kernel (t2bce keyboard/trackpad/audio/camera drivers) + Wi-Fi/Bluetooth firmware
-  # extracted from Apple's macOS Sonoma recovery image at build time.
-  hardware.apple-t2.firmware.enable = true;
-  # Only the firmware this Mac needs (Intel GPU), not the whole 1 GB+ linux-firmware.
-  hardware.enableRedistributableFirmware = lib.mkDefault false;
-  hardware.wirelessRegulatoryDatabase = true;
+  # t2linux kernel (keyboard/trackpad/audio/camera drivers) comes from the imported module.
+  # Wi-Fi/Bluetooth firmware, pulled from Apple's macOS Sonoma recovery image at build time.
+  # Same as hardware.apple-t2.firmware.enable, but with a fix: upstream's wifi script uses
+  # str.lstrip(path) to cut a path prefix, which strips *characters*, so the build fails
+  # at random depending on the letters in its temp folder name.
   hardware.firmware = [
+    (pkgs.callPackage "${nixos-hardware}/apple/t2/pkgs/brcm-firmware" {
+      version = "sonoma";
+      callPackage =
+        f: args:
+        if baseNameOf (toString f) == "get-firmware.nix" then
+          (pkgs.callPackage f args).overrideAttrs (old: {
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace asahi_firmware/wifi.py \
+                --replace-fail 'subpath = dirpath.lstrip(source_path)' \
+                               'subpath = dirpath[len(source_path):].lstrip("/")'
+            '';
+          })
+        else
+          pkgs.callPackage f args;
+    })
+    # Only the GPU firmware this Mac needs, not the whole 1 GB+ linux-firmware.
     (pkgs.runCommand "thinbook-intel-gpu-firmware" { } ''
       mkdir -p $out/lib/firmware
       cp -r ${pkgs.linux-firmware}/lib/firmware/i915 $out/lib/firmware/
     '')
   ];
+  hardware.enableRedistributableFirmware = lib.mkDefault false;
+  hardware.wirelessRegulatoryDatabase = true;
 
   boot.kernelParams = [
     "quiet"
