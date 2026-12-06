@@ -19,12 +19,8 @@
     "usb_storage"
     "sd_mod"
   ];
-  # t2bce must be in the initrd so the internal keyboard works at the password prompt.
-  boot.initrd.kernelModules = [
-    "t2bce_dma"
-    "t2bce_core"
-    "t2bce_vhci"
-  ];
+  # The keyboard driver for the password prompt (t2bce-vhci) is added to the initrd
+  # by the nixos-hardware apple-t2 module.
   boot.plymouth.enable = true;
   boot.kernelParams = [ "splash" ];
 
