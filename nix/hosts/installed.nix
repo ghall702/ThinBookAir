@@ -19,7 +19,7 @@
     "usb_storage"
     "sd_mod"
   ];
-  # The keyboard driver for the password prompt (t2bce-vhci) is added to the initrd
+  # The keyboard driver for the password prompt (apple-bce) is added to the initrd
   # by the nixos-hardware apple-t2 module.
   boot.plymouth.enable = true;
   boot.kernelParams = [ "splash" ];

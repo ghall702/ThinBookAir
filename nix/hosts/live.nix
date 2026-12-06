@@ -16,7 +16,7 @@ in
     volumeID = "THINBOOK";
     makeEfiBootable = true;
     makeUsbBootable = true;
-    squashfsCompression = "zstd -Xcompression-level 19";
+    squashfsCompression = "xz -Xdict-size 100% -Xbcj x86"; # keeps the image under GitHub's 2 GB file limit
     # Ship the installed system inside the stick so installing needs no download or compiling.
     storeContents = [ installed ];
     appendToMenuLabel = " — ThinBook live";
