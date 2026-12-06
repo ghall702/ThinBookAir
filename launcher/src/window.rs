@@ -191,6 +191,7 @@ pub fn build(app: &adw::Application) -> Rc<App> {
         .content(&toasts)
         .build();
 
+    crate::appearance::decorate_window(&window, &config::load_settings());
     let state = Rc::new(App {
         window,
         toasts,
@@ -250,6 +251,10 @@ pub fn build(app: &adw::Application) -> Rc<App> {
         glib::timeout_add_seconds_local(20, move || {
             if s.window.is_visible() {
                 refresh_status(&s);
+            }
+            let st = config::load_settings();
+            if st.theme == "system" {
+                crate::appearance::apply(&st);
             }
             glib::ControlFlow::Continue
         });

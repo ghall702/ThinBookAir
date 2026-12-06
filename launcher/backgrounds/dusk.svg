@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 1600" width="2560" height="1600">
+<defs><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="18"/></filter><filter id="haze"><feGaussianBlur stdDeviation="60"/></filter><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24163a"/><stop offset="0.55" stop-color="#6a3b6e"/><stop offset="1" stop-color="#e0937a"/></linearGradient><linearGradient id="h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4466"/><stop offset="1" stop-color="#4a2848"/></linearGradient><linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a2f52"/><stop offset="1" stop-color="#2e1830"/></linearGradient><linearGradient id="h3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d2140"/><stop offset="1" stop-color="#1a0d1c"/></linearGradient></defs>
+<rect width="2560" height="1600" fill="url(#sky)"/>
+<ellipse cx="1280" cy="1000" rx="1100" ry="220" fill="#ffb38a" opacity=".45" filter="url(#haze)"/>
+<path d="M0 1000 C500 880 900 940 1300 1000 C1700 1060 2100 900 2560 920 L2560 1600 L0 1600Z" fill="url(#h1)"/>
+<path d="M0 1160 C400 1060 900 1080 1300 1180 C1700 1270 2200 1120 2560 1100 L2560 1600 L0 1600Z" fill="url(#h2)"/>
+<path d="M0 1360 C600 1250 1100 1300 1600 1380 C2000 1440 2300 1360 2560 1340 L2560 1600 L0 1600Z" fill="url(#h3)"/>
+</svg>

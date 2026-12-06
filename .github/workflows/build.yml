@@ -52,7 +52,7 @@ jobs:
           size=$(stat -c %s "$iso")
           echo "ISO size: $((size / 1048576)) MiB"
           mkdir -p out
-          if [ "$size" -gt 2000000000 ]; then
+          if [ "$size" -ge 2147483648 ]; then
             # GitHub release files are limited to 2 GiB.
             split -d -b 1900M "$iso" out/thinbook-live.iso.part-
             cat > out/JOIN-ME.txt <<'TXT'

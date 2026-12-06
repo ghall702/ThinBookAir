@@ -202,6 +202,10 @@ pub struct Settings {
     pub tap_to_click: bool,
     pub pointer_speed: f64,
     pub display_scale: f64,
+    /// "system" (automatic: dark at night) | "light" | "dark"
+    pub theme: String,
+    /// "color:<key>" | "image:<key>" | "pride:<key>"
+    pub palette: String,
 }
 
 impl Default for Settings {
@@ -214,6 +218,8 @@ impl Default for Settings {
             tap_to_click: true,
             pointer_speed: 0.2,
             display_scale: 2.0,
+            theme: "system".into(),
+            palette: "color:blue".into(),
         }
     }
 }

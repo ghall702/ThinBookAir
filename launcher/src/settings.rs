@@ -25,6 +25,7 @@ pub fn apply(s: &Settings) {
         if s.cmd_as_ctrl { "altwin:ctrl_win" } else { "" }
     ));
     sys::sway(&format!("output eDP-1 scale {}", s.display_scale));
+    crate::appearance::apply(s);
 }
 
 fn save(state: &Rc<App>, s: &Settings) {
@@ -41,6 +42,7 @@ pub fn open(state: &Rc<App>) {
         .content_width(760)
         .content_height(820)
         .build();
+    dialog.add(&crate::appearance_page::page(state, &settings));
     dialog.add(&network_page(state, &dialog));
     dialog.add(&bluetooth_page(state));
     dialog.add(&display_page(state, &settings));
@@ -322,12 +324,27 @@ fn wifi_connect(state: &Rc<App>, dialog: &adw::PreferencesDialog, n: &sys::WifiN
 
 // ======================================================================== Bluetooth
 
+type Refresher = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
+
+fn bt_icon(kind: &str) -> &'static str {
+    match kind {
+        k if k.contains("headset") || k.contains("headphones") || k.contains("audio-card") => {
+            "audio-headphones-symbolic"
+        }
+        k if k.contains("mouse") => "input-mouse-symbolic",
+        k if k.contains("keyboard") => "input-keyboard-symbolic",
+        k if k.contains("gaming") => "input-gaming-symbolic",
+        k if k.contains("phone") => "phone-symbolic",
+        _ => "bluetooth-active-symbolic",
+    }
+}
+
 fn bluetooth_page(state: &Rc<App>) -> adw::PreferencesPage {
     let p = page("Bluetooth", "bluetooth-active-symbolic");
     let g = adw::PreferencesGroup::new();
     let power = adw::SwitchRow::builder()
         .title("Bluetooth")
-        .subtitle("Off saves battery when you're not using headphones or a mouse")
+        .subtitle("Turn off to save a little battery when you're not using AirPods, headphones or a mouse")
         .active(sys::bt_powered())
         .build();
     power.connect_active_notify(|r| {
@@ -336,39 +353,50 @@ fn bluetooth_page(state: &Rc<App>) -> adw::PreferencesPage {
     g.add(&power);
     p.add(&g);
 
-    let g_dev = adw::PreferencesGroup::builder().title("Devices").build();
+    let g_dev = adw::PreferencesGroup::builder()
+        .title("Devices")
+        .description("AirPods: open the case near the laptop, hold the button on the back until the light flashes white, then press Search.")
+        .build();
     let scan = gtk::Button::builder()
         .label("Search")
         .css_classes(["flat"])
         .build();
     g_dev.set_header_suffix(Some(&scan));
     let rows: Rc<RefCell<Vec<gtk::Widget>>> = Rc::new(RefCell::new(Vec::new()));
+    // Holder so row buttons can trigger a refresh of the list they live in.
+    let refresher: Refresher = Rc::new(RefCell::new(None));
     let fill: Rc<dyn Fn()> = {
         let g = g_dev.clone();
         let rows = rows.clone();
         let s = state.clone();
+        let refresher = refresher.clone();
         Rc::new(move || {
             clear_group(&g, &rows);
             let devs = sys::bt_devices();
             if devs.is_empty() {
                 let r = adw::ActionRow::builder()
                     .title("No devices yet")
-                    .subtitle("Put your headphones or mouse in pairing mode, then press Search")
+                    .subtitle("Put your AirPods, headphones or mouse in pairing mode, then press Search")
                     .build();
                 g.add(&r);
                 rows.borrow_mut().push(r.upcast());
             }
             for d in devs {
+                let status = if d.connected {
+                    match d.battery {
+                        Some(b) => format!("Connected · battery {b}%"),
+                        None => "Connected".to_string(),
+                    }
+                } else if d.paired {
+                    "Paired — not connected".to_string()
+                } else {
+                    "Available to pair".to_string()
+                };
                 let r = adw::ActionRow::builder()
                     .title(glib::markup_escape_text(if d.name.is_empty() { &d.mac } else { &d.name }))
-                    .subtitle(if d.connected {
-                        "Connected"
-                    } else if d.paired {
-                        "Paired"
-                    } else {
-                        "Available"
-                    })
+                    .subtitle(status)
                     .build();
+                r.add_prefix(&gtk::Image::from_icon_name(bt_icon(&d.icon)));
                 let label = if d.connected {
                     "Disconnect"
                 } else if d.paired {
@@ -377,41 +405,87 @@ fn bluetooth_page(state: &Rc<App>) -> adw::PreferencesPage {
                     "Pair"
                 };
                 let b = gtk::Button::builder().label(label).valign(gtk::Align::Center).build();
+                if !d.connected && !d.paired {
+                    b.add_css_class("suggested-action");
+                }
                 let mac = d.mac.clone();
+                let name = if d.name.is_empty() { d.mac.clone() } else { d.name.clone() };
                 let connected = d.connected;
                 let paired = d.paired;
                 let s2 = s.clone();
+                let refresher_b = refresher.clone();
                 b.connect_clicked(move |b| {
                     b.set_sensitive(false);
+                    b.set_label(if connected { "Disconnecting…" } else { "Connecting…" });
                     let mac = mac.clone();
                     let s3 = s2.clone();
+                    let name = name.clone();
+                    let refresher = refresher_b.clone();
                     run_bg(
                         move || {
                             if connected {
-                                sys::run("bluetoothctl", &["disconnect", &mac])
-                            } else {
-                                if !paired {
-                                    sys::run("bluetoothctl", &["pair", &mac])?;
-                                    let _ = sys::run("bluetoothctl", &["trust", &mac]);
-                                }
-                                sys::run("bluetoothctl", &["connect", &mac])
+                                return sys::run("bluetoothctl", &["disconnect", &mac]).map(|_| false);
                             }
+                            if !paired {
+                                sys::run("bluetoothctl", &["--timeout", "20", "pair", &mac])?;
+                            }
+                            let _ = sys::run("bluetoothctl", &["trust", &mac]);
+                            // AirPods sometimes need a second try right after pairing.
+                            let mut last = Err(String::new());
+                            for _ in 0..3 {
+                                last = sys::run("bluetoothctl", &["--timeout", "15", "connect", &mac]);
+                                if last.is_ok() {
+                                    break;
+                                }
+                                std::thread::sleep(std::time::Duration::from_secs(2));
+                            }
+                            last.map(|_| true)
                         },
                         move |r| {
-                            if let Err(e) = r {
-                                s3.toast(&e);
-                            } else {
-                                s3.toast("Done — reopen Settings to refresh");
+                            match r {
+                                Ok(true) => s3.toast(&format!("{name} connected — sound now plays through it")),
+                                Ok(false) => s3.toast(&format!("{name} disconnected")),
+                                Err(e) => s3.toast(&format!(
+                                    "Couldn't connect to {name}. Put it in pairing mode and try again. ({})",
+                                    e.lines().last().unwrap_or("")
+                                )),
+                            }
+                            if let Some(f) = refresher.borrow().as_ref() {
+                                f();
                             }
                         },
                     );
                 });
                 r.add_suffix(&b);
+                if d.paired {
+                    let forget = gtk::Button::builder()
+                        .icon_name("user-trash-symbolic")
+                        .tooltip_text("Forget this device")
+                        .css_classes(["flat", "circular"])
+                        .valign(gtk::Align::Center)
+                        .build();
+                    let mac = d.mac.clone();
+                    let refresher = refresher.clone();
+                    forget.connect_clicked(move |_| {
+                        let mac = mac.clone();
+                        let refresher = refresher.clone();
+                        run_bg(
+                            move || sys::run("bluetoothctl", &["remove", &mac]),
+                            move |_| {
+                                if let Some(f) = refresher.borrow().as_ref() {
+                                    f();
+                                }
+                            },
+                        );
+                    });
+                    r.add_suffix(&forget);
+                }
                 g.add(&r);
                 rows.borrow_mut().push(r.upcast());
             }
         })
     };
+    *refresher.borrow_mut() = Some(fill.clone());
     fill();
     {
         let fill = fill.clone();
@@ -421,7 +495,10 @@ fn bluetooth_page(state: &Rc<App>) -> adw::PreferencesPage {
             let b = b.clone();
             let fill = fill.clone();
             run_bg(
-                || sys::run("bluetoothctl", &["--timeout", "10", "scan", "on"]),
+                || {
+                    let _ = sys::run("bluetoothctl", &["power", "on"]);
+                    sys::run("bluetoothctl", &["--timeout", "12", "scan", "on"])
+                },
                 move |_| {
                     fill();
                     b.set_label("Search");

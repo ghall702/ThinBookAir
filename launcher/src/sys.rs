@@ -343,6 +343,8 @@ pub struct BtDevice {
     pub name: String,
     pub connected: bool,
     pub paired: bool,
+    pub battery: Option<u32>,
+    pub icon: String,
 }
 
 pub fn bt_powered() -> bool {
@@ -357,8 +359,9 @@ pub fn bt_powered() -> bool {
 pub fn bt_devices() -> Vec<BtDevice> {
     if demo_mode() {
         return vec![
-            BtDevice { mac: "00:00:00:00:00:01".into(), name: "AirPods Pro".into(), connected: true, paired: true },
-            BtDevice { mac: "00:00:00:00:00:02".into(), name: "MX Master 3S".into(), connected: false, paired: true },
+            BtDevice { mac: "00:00:00:00:00:01".into(), name: "AirPods Pro".into(), connected: true, paired: true, battery: Some(85), icon: "audio-headphones".into() },
+            BtDevice { mac: "00:00:00:00:00:02".into(), name: "MX Master 3S".into(), connected: false, paired: true, battery: None, icon: "input-mouse".into() },
+            BtDevice { mac: "00:00:00:00:00:03".into(), name: "Magic Keyboard".into(), connected: false, paired: false, battery: None, icon: "input-keyboard".into() },
         ];
     }
     let Ok(out) = run("bluetoothctl", &["devices"]) else {
@@ -374,11 +377,25 @@ pub fn bt_devices() -> Vec<BtDevice> {
             }
             let mac = it.next()?.to_string();
             let name = it.next().unwrap_or("").to_string();
+            let info = run("bluetoothctl", &["info", &mac]).unwrap_or_default();
+            // "Battery Percentage: 0x55 (85)"
+            let battery = info
+                .lines()
+                .find(|l| l.trim_start().starts_with("Battery Percentage"))
+                .and_then(|l| l.rsplit('(').next())
+                .and_then(|v| v.trim_end_matches(')').trim().parse().ok());
+            let icon = info
+                .lines()
+                .find_map(|l| l.trim_start().strip_prefix("Icon: "))
+                .unwrap_or("bluetooth")
+                .to_string();
             Some(BtDevice {
                 connected: connected.contains(&mac),
                 paired: paired.contains(&mac),
                 mac,
                 name,
+                battery,
+                icon,
             })
         })
         .collect()

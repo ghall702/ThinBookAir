@@ -110,9 +110,63 @@ in
     pulse.enable = true; # FreeRDP's sound/microphone channels use the pulse API
     wireplumber.enable = true;
   };
+  # Bluetooth: AirPods, headphones, mice, keyboards.
   hardware.bluetooth = {
     enable = true;
-    powerOnBoot = false; # off until you turn it on — saves battery
+    powerOnBoot = true; # so AirPods and mice reconnect by themselves (turn off in Settings to save battery)
+    settings = {
+      General = {
+        # Dual mode: classic audio (AirPods, headphones) + Bluetooth LE (mice, keyboards).
+        ControllerMode = "dual";
+        FastConnectable = true; # quicker AirPods reconnects
+        JustWorksRepairing = "always"; # re-pairing AirPods after they were paired to an iPhone
+        Experimental = true; # reports device battery levels (shown in Settings)
+        KernelExperimental = true;
+      };
+      Policy.AutoEnable = true;
+    };
+  };
+  # High-quality Bluetooth audio: AAC (what AirPods use), SBC-XQ, mSBC for clear calls,
+  # and automatic switch to the headset mic when an app (e.g. an RDP call) needs it.
+  services.pipewire.wireplumber.extraConfig."51-thinbook-bluetooth" = {
+    "monitor.bluez.properties" = {
+      "bluez5.enable-sbc-xq" = true;
+      "bluez5.enable-msbc" = true;
+      "bluez5.enable-hw-volume" = true;
+      "bluez5.codecs" = [
+        "aac"
+        "sbc_xq"
+        "sbc"
+        "msbc"
+        "cvsd"
+        "lc3"
+        "opus_05"
+      ];
+      "bluez5.roles" = [
+        "a2dp_sink"
+        "a2dp_source"
+        "bap_sink"
+        "bap_source"
+        "hfp_hf"
+        "hfp_ag"
+        "hsp_hs"
+        "hsp_ag"
+      ];
+    };
+    "wireplumber.settings" = {
+      "bluetooth.autoswitch-to-headset-profile" = true;
+    };
+  };
+  # Pairing agent that accepts "just works" pairing (AirPods, headphones, mice) without a pop-up.
+  systemd.user.services.thinbook-bt-agent = {
+    description = "Bluetooth pairing agent";
+    wantedBy = [ "default.target" ];
+    after = [ "dbus.service" ];
+    serviceConfig = {
+      ExecStart = "${pkgs.bluez-tools}/bin/bt-agent --capability=NoInputNoOutput";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
   };
 
   # ------------------------------------------------------------------ power
@@ -215,6 +269,7 @@ in
     wireguard-tools
     pciutils
     usbutils
+    bluez-tools
   ];
 
   # ------------------------------------------------------------------ nix & updates

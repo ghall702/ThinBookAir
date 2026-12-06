@@ -1,6 +1,8 @@
 //! ThinBook launcher: the only app on the ThinBook Air. It shows your remote workspaces,
 //! starts the right remote desktop client for each one, and holds the local settings.
 
+mod appearance;
+mod appearance_page;
 mod config;
 mod editor;
 mod session;
@@ -60,6 +62,43 @@ const CSS: &str = r#"
   background: alpha(@accent_bg_color, 0.12);
 }
 .statusbar { padding: 8px 18px; font-size: 10.5pt; }
+
+/* ---- backdrops (images / pride) ---- */
+window.home.backdrop-image headerbar, window.home.backdrop-pride headerbar { background: transparent; box-shadow: none; }
+window.home.backdrop-image .clock, window.home.backdrop-image .date,
+window.home.backdrop-image .section-title, window.home.backdrop-image .brand,
+window.home.backdrop-image headerbar button {
+  color: white; text-shadow: 0 1px 12px rgba(0,0,0,0.55); -gtk-icon-shadow: 0 1px 8px rgba(0,0,0,0.5);
+}
+window.home.backdrop-image .date { opacity: 0.9; }
+window.home.backdrop-image .statusbar, window.home.backdrop-pride .statusbar { background: alpha(@window_bg_color, 0.72); }
+window.home.backdrop-image .ws-card { background-color: alpha(@card_bg_color, 0.90); }
+window.home.backdrop-pride .ws-card { background-color: alpha(@card_bg_color, 0.85); }
+window.home.backdrop-image .add-card { border-color: alpha(white, 0.55); background: alpha(black, 0.18); }
+window.home.backdrop-image .add-card label, window.home.backdrop-image .add-card image { color: white; opacity: 1; }
+
+/* ---- Settings → Appearance ---- */
+.theme-card { padding: 26px 36px 20px 36px; }
+.theme-preview-button { padding: 4px; border-radius: 16px; }
+.theme-preview { min-width: 92px; min-height: 140px; border-radius: 12px; border: 2px solid alpha(currentColor, 0.18); }
+.mini-screen { min-height: 140px; padding-bottom: 8px; }
+.mini-full { min-width: 92px; }
+.mini-half { min-width: 46px; }
+.mini-light { background: #ffffff; }
+.mini-dark { background: #0b0b0d; }
+.mini-head { background: @accent_bg_color; padding: 8px; margin-bottom: 8px; }
+.mini-dark .mini-head { background: #2a2a2e; }
+.mini-dot { min-width: 12px; min-height: 12px; border-radius: 99px; background: alpha(white, 0.55); }
+.mini-pill { min-width: 26px; min-height: 6px; border-radius: 99px; background: white; }
+.mini-row { margin: 3px 8px; }
+.mini-bullet { min-width: 7px; min-height: 7px; border-radius: 99px; background: #e6e6e6; }
+.mini-line { min-height: 5px; border-radius: 99px; background: #e6e6e6; margin-top: 1px; }
+.mini-dark .mini-bullet, .mini-dark .mini-line { background: #48484c; }
+.mini-fab { min-width: 16px; min-height: 16px; border-radius: 99px; background: @accent_bg_color; margin-right: 8px; }
+.swatch-card { padding: 18px; }
+.swatch-button { padding: 3px; border-radius: 99px; }
+.swatch { min-width: 52px; min-height: 52px; border-radius: 99px; box-shadow: inset 0 0 0 1px alpha(black, 0.08); }
+.swatch-check { color: white; background: rgba(0,0,0,0.45); border-radius: 99px; padding: 6px; }
 "#;
 
 fn seed_demo() {
@@ -95,7 +134,7 @@ fn main() -> glib::ExitCode {
     let app = adw::Application::builder().application_id(APP_ID).build();
     app.connect_startup(|_| {
         let provider = gtk::CssProvider::new();
-        provider.load_from_string(CSS);
+        provider.load_from_string(&format!("{CSS}\n{}", appearance::swatch_css()));
         if let Some(display) = gdk::Display::default() {
             gtk::style_context_add_provider_for_display(
                 &display,

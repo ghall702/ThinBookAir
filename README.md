@@ -32,12 +32,24 @@ You need: the MacBook Air, a **USB-C stick (8 GB or bigger)**, or a normal stick
 
 ---
 
+## Make it yours
+
+**Settings → Appearance**: Light, Dark or Auto (dark at night), plus an accent colour, a background picture, or a Pride theme (Pride, Trans, Lesbian, Bisexual, Non-binary, Asexual).
+
+| | |
+|---|---|
+| ![Appearance settings](docs/screenshots/settings-appearance-dark.png) | ![Mountain lake background](docs/screenshots/home-image.png) |
+| ![Trans theme](docs/screenshots/home-trans.png) | ![Pride theme](docs/screenshots/home-pride.png) |
+| ![Night summit background](docs/screenshots/home-summit.png) | ![Dark mode](docs/screenshots/home-dark.png) |
+
+---
+
 ## What you get
 
 | | |
 |---|---|
-| ![Dark mode](docs/screenshots/home-dark.png) | ![Edit a workspace](docs/screenshots/edit-workspace.png) |
-| **Light and dark mode** follow your preference | **Add a computer**: pick a name, icon, colour, how to connect, and save the password |
+| ![Bluetooth](docs/screenshots/settings-bluetooth.png) | ![Edit a workspace](docs/screenshots/edit-workspace.png) |
+| **Bluetooth**: AirPods, headphones, mice and keyboards. Open the AirPods case, hold the button, click Search | **Add a computer**: pick a name, icon, colour, how to connect, and save the password |
 | ![Wi-Fi and VPN](docs/screenshots/settings-network.png) | ![Battery](docs/screenshots/settings-power.png) |
 | **Wi-Fi and VPN** (WireGuard, Tailscale) | **Battery health**, what happens when you close the lid, auto-lock |
 | ![Sound](docs/screenshots/settings-sound.png) | ![System](docs/screenshots/settings-system.png) |

@@ -37,8 +37,9 @@ for _ in $(seq 50); do ls "$XDG_RUNTIME_DIR"/wayland-* >/dev/null 2>&1 && break;
 export WAYLAND_DISPLAY=$(basename "$(ls "$XDG_RUNTIME_DIR"/wayland-? | head -1)")
 export SWAYSOCK=$(ls "$XDG_RUNTIME_DIR"/sway-ipc.* | head -1)
 
-shot() { # name, then env assignments
-  local name=$1; shift
+shot() { # name, theme, palette, then env assignments
+  local name=$1 theme=$2 palette=$3; shift 3
+  printf 'theme = "%s"\npalette = "%s"\n' "$theme" "$palette" > "$THINBOOK_CONFIG_DIR/settings.toml"
   env "$@" thinbook-launcher >/dev/null 2>&1 &
   local pid=$!
   sleep 4
@@ -48,14 +49,21 @@ shot() { # name, then env assignments
   echo "saved $out/$name.png"
 }
 
-shot home
-shot home-dark ADW_DEBUG_COLOR_SCHEME=prefer-dark
-shot edit-workspace THINBOOK_SCREEN=editor
-shot new-workspace THINBOOK_SCREEN=new ADW_DEBUG_COLOR_SCHEME=prefer-dark
-shot settings-network THINBOOK_SCREEN=settings THINBOOK_PAGE=Network
-shot settings-sound THINBOOK_SCREEN=settings THINBOOK_PAGE=Sound
-shot settings-power THINBOOK_SCREEN=settings "THINBOOK_PAGE=Battery & Power"
-shot settings-system THINBOOK_SCREEN=settings THINBOOK_PAGE=System ADW_DEBUG_COLOR_SCHEME=prefer-dark
+shot home light color:blue
+shot home-dark dark color:blue
+shot home-image light image:lake
+shot home-summit dark image:summit
+shot home-pride light pride:pride
+shot home-trans dark pride:trans
+shot settings-appearance light color:purple THINBOOK_SCREEN=settings THINBOOK_PAGE=Appearance
+shot settings-appearance-dark dark pride:trans THINBOOK_SCREEN=settings THINBOOK_PAGE=Appearance THINBOOK_SCROLL=1
+shot edit-workspace light color:blue THINBOOK_SCREEN=editor
+shot new-workspace dark color:purple THINBOOK_SCREEN=new
+shot settings-network light color:blue THINBOOK_SCREEN=settings THINBOOK_PAGE=Network
+shot settings-bluetooth light color:blue THINBOOK_SCREEN=settings THINBOOK_PAGE=Bluetooth
+shot settings-sound light color:blue THINBOOK_SCREEN=settings THINBOOK_PAGE=Sound
+shot settings-power light color:blue THINBOOK_SCREEN=settings "THINBOOK_PAGE=Battery & Power"
+shot settings-system dark color:blue THINBOOK_SCREEN=settings THINBOOK_PAGE=System
 
 # Terminal with the welcome banner.
 THINBOOK_TERMINAL=1 foot --config=nix/pkgs/foot.ini -o font="Adwaita Mono:size=11" \
